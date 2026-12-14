@@ -451,12 +451,7 @@ def hero(t, g, contrib):
     return s.render(SNAKE_CSS)
 
 # ------------------------------------------------------------------ shipping
-def shipping(t, repo):
-    H = 262
-    s = SVG(H, f"What I'm shipping. {repo['name']}: {repo['desc']} Tags: {', '.join(repo['tags'])}.")
-    section_head(s, t, 34, "01 / git log --oneline", "What I'm shipping", "1 active repo")
-    top = 130
-    s.hline(top, t)
+def ship_row(s, t, top, repo):
     s.text(0, top + 44, repo["hash"], "mono", 12.5, t["faint"])
     s.raw(f'<circle cx="86" cy="{top+38}" r="4" fill="{t["clay"]}"/>')
     s.text(98, top + 44, repo["name"], "sansb", 19, t["ink"])
@@ -470,6 +465,31 @@ def shipping(t, repo):
     ax, ay = W - 8, top + 51
     s.raw(f'<path d="M{ax-9},{ay} L{ax},{ay-9} M{ax-7},{ay-9} L{ax},{ay-9} L{ax},{ay-2}" stroke="{t["muted"]}" '
           f'stroke-width="1.4" fill="none" stroke-linecap="round"/>')
+
+def ship_alt(repo):
+    return f"{repo['name']}: {repo['desc']} Tags: {', '.join(repo['tags'])}."
+
+def row_height(repo):
+    return 78 + 24 * len(wrap("sans", 15, repo["desc"], 480)) + 8
+
+# The section head and the first repo in one picture, each later repo in its own,
+# so each can link to its own page.
+def shipping(t, repos):
+    first = repos[0]
+    top = 130
+    H = top + row_height(first)
+    s = SVG(H, f"What I'm shipping. {ship_alt(first)}")
+    n = len(repos)
+    section_head(s, t, 34, "01 / git log --oneline", "What I'm shipping", f"{n} active repo{'s' if n > 1 else ''}")
+    s.hline(top, t)
+    ship_row(s, t, top, first)
+    s.hline(H - 0.5, t)
+    return s.render()
+
+def shipping_more(t, repo):
+    H = row_height(repo)
+    s = SVG(H, ship_alt(repo))
+    ship_row(s, t, 0, repo)
     s.hline(H - 0.5, t)
     return s.render()
 
@@ -580,13 +600,15 @@ def toolbox(t):
     cols = [("frontend", ["React", "Next.js", "Vite", "Storybook"]),
             ("mobile", ["React Native", "Expo", "EAS"]),
             ("backend", ["Node · Bun", "Fastify", "GraphQL", "Prisma"]),
-            ("infra", ["PostgreSQL", "Docker", "MCP servers", "CI/CD"])]
+            ("infra", ["PostgreSQL", "Docker", "CI/CD"]),
+            ("ai", ["Claude Code", "Codex", "Gemini", "MCP servers"])]
     H = 300
     s = SVG(H, "Toolbox. Frontend: React, Next.js, Vite, Storybook. Mobile: React Native, Expo, EAS. "
-               "Backend: Node, Bun, Fastify, GraphQL, Prisma. Infra: PostgreSQL, Docker, MCP servers, CI/CD. "
+               "Backend: Node, Bun, Fastify, GraphQL, Prisma. Infra: PostgreSQL, Docker, CI/CD. "
+               "AI: Claude Code, Codex, Gemini, MCP servers. "
                "TypeScript everywhere.")
     section_head(s, t, 34, "03 / cat stack.json", "Toolbox", "TypeScript everywhere")
-    cw = W / 4; top = 136
+    cw = W / len(cols); top = 136
     for i, (k, items) in enumerate(cols):
         x = i * cw + (0 if i == 0 else 22)
         if i:
@@ -640,15 +662,21 @@ if __name__ == "__main__":
              for x in wk["contributionDays"]] for wk in weeks]
     contrib = {"weeks": len(weeks), "grid": grid,
                "total": sum(x["contributionCount"] for wk in weeks for x in wk["contributionDays"])}
-    repo = {"name": "type-prisma-gql", "hash": "42c193b",
+    repos = [
+        {"name": "DznInk", "hash": "50cee50", "url": "https://mo-fouad.github.io/dznink/",
+         "desc": "You describe it, DznInk designs it. A light desktop canvas where an AI agent "
+                 "builds your screens and you watch them appear. Free for Mac, Windows and Linux.",
+         "tags": ["TypeScript", "Electron", "MCP"]},
+        {"name": "type-prisma-gql", "hash": "42c193b", "url": "https://github.com/mo-fouad/type-prisma-gql",
             "desc": "A simple way to add decorated types to your Prisma GraphQL API. "
                     "Write your models once, get types and resolvers.",
-            "tags": ["TypeScript", "GraphQL", "Prisma 7"]}
+            "tags": ["TypeScript", "GraphQL", "Prisma 7"]},
+    ]
     EMAIL = "mo.fouad.saga@gmail.com"
 
     os.makedirs(OUT, exist_ok=True)
     for name, t in THEMES.items():
-        for part, svg in (("hero", hero(t, GRID[name], contrib)), ("shipping", shipping(t, repo)), ("how", how(t)),
+        for part, svg in (("hero", hero(t, GRID[name], contrib)), ("shipping", shipping(t, repos)), ("shipping-2", shipping_more(t, repos[1])), ("how", how(t)),
                           ("toolbox", toolbox(t)), ("contact", contact(t, EMAIL)), ("footer", footer(t))):
             p = os.path.join(OUT, f"{part}-{name}.svg")
             open(p, "w").write(svg)
